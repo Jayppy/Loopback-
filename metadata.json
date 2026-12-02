@@ -1,0 +1,6 @@
+{
+  "name": "Loopback",
+  "description": "Remember, organize, and manage commitments you make to others and commitments others make to you.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
