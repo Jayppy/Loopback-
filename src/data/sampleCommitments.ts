@@ -1,10 +1,8 @@
-import {Commitment, NotificationItem} from '../types/commitment';
+import {Commitment} from '../types/commitment';
+import {addLocalDaysIsoDate} from '../utils/dateValidation';
 
 function formatOffsetDate(offsetDays: number): string {
-  const date = new Date();
-  date.setHours(12, 0, 0, 0);
-  date.setDate(date.getDate() + offsetDays);
-  return date.toISOString().slice(0, 10);
+  return addLocalDaysIsoDate(offsetDays);
 }
 
 function formatOffsetIso(offsetDays: number): string {
@@ -157,35 +155,5 @@ export const INITIAL_COMMITMENTS: Commitment[] = [
     lastFollowedUpAt: formatOffsetIso(-4),
     createdAt: formatOffsetIso(-9),
     completedAt: formatOffsetIso(-3),
-  },
-];
-
-export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: 'notif-1',
-    title: 'Promised item is 1 day overdue',
-    message: 'Send revised Q4 budget spreadsheet for Maya Lin was due yesterday.',
-    timestamp: '2 hours ago',
-    read: false,
-    commitmentId: 'cmt-1',
-    type: 'overdue',
-  },
-  {
-    id: 'notif-2',
-    title: 'Follow up recommended',
-    message: 'Waiting 2 days past deadline for Jordan Vance on Signed contractor agreement.',
-    timestamp: '5 hours ago',
-    read: false,
-    commitmentId: 'cmt-3',
-    type: 'follow_up',
-  },
-  {
-    id: 'notif-3',
-    title: 'Due today',
-    message: 'Drop off spare house keys for David Morales is scheduled for today.',
-    timestamp: 'This morning',
-    read: true,
-    commitmentId: 'cmt-2',
-    type: 'due_today',
   },
 ];

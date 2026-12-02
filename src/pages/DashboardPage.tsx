@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import {getDayDelta} from '../hooks/useCommitments';
 import {AppRoute, Commitment, DashboardMetrics} from '../types/commitment';
+import {parseLocalCalendarDate} from '../utils/dateValidation';
 import {CommitmentRow} from '../components/commitments/CommitmentRow';
 import {Button} from '../components/ui/Button';
 import {Card} from '../components/ui/Card';
@@ -20,6 +21,7 @@ import {StatTile} from '../components/ui/StatTile';
 interface DashboardPageProps {
   commitments: Commitment[];
   metrics: DashboardMetrics;
+  currentLocalDate?: string;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   onToggleComplete: (id: string) => void;
@@ -32,6 +34,7 @@ type DashboardFilter = 'all' | 'promised' | 'waiting_on' | 'attention';
 export const DashboardPage: React.FC<DashboardPageProps> = ({
   commitments,
   metrics,
+  currentLocalDate,
   searchQuery,
   onSearchChange,
   onToggleComplete,
@@ -40,7 +43,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 }) => {
   const [filter, setFilter] = useState<DashboardFilter>('all');
 
-  const todayFormatted = new Date().toLocaleDateString('en-US', {
+  const referenceDate = useMemo(
+    () => parseLocalCalendarDate(currentLocalDate) ?? new Date(),
+    [currentLocalDate],
+  );
+
+  const todayFormatted = referenceDate.toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'short',
     day: 'numeric',
@@ -57,7 +65,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     return openCommitments.filter((item) => {
       if (filter === 'promised' && item.direction !== 'promised') return false;
       if (filter === 'waiting_on' && item.direction !== 'waiting_on') return false;
-      if (filter === 'attention' && getDayDelta(item.dueDate) > 0) return false;
+      if (filter === 'attention' && getDayDelta(item.dueDate, referenceDate) > 0) return false;
       if (query) {
         const match =
           item.title.toLowerCase().includes(query) ||
@@ -67,11 +75,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       }
       return true;
     });
-  }, [openCommitments, filter, searchQuery]);
+  }, [openCommitments, filter, searchQuery, referenceDate]);
 
   const attentionItems = useMemo(
-    () => openCommitments.filter((c) => getDayDelta(c.dueDate) <= 0),
-    [openCommitments],
+    () => openCommitments.filter((c) => getDayDelta(c.dueDate, referenceDate) <= 0),
+    [openCommitments, referenceDate],
   );
 
   const recentCompleted = useMemo(
@@ -174,7 +182,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                     role="tab"
                     aria-selected={active}
                     onClick={() => setFilter(tab.id)}
-                    className={`min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    className={`min-h-[44px] rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer ${
                       active
                         ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-50'
                         : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -194,6 +202,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   <CommitmentRow
                     key={commitment.id}
                     commitment={commitment}
+                    currentLocalDate={currentLocalDate}
                     onToggleComplete={onToggleComplete}
                     onSelect={onSelectCommitment}
                   />
@@ -238,7 +247,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('follow-up')}
-                className="inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-blue-700 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/50 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3 text-xs font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-blue-400 dark:hover:bg-blue-950/50 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <span>Follow Up</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -251,6 +260,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   <CommitmentRow
                     key={item.id}
                     commitment={item}
+                    currentLocalDate={currentLocalDate}
                     onToggleComplete={onToggleComplete}
                     onSelect={onSelectCommitment}
                   />
@@ -277,7 +287,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('history')}
-                className="inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-blue-700 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/50 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3 text-xs font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-blue-400 dark:hover:bg-blue-950/50 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <span>History</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -290,6 +300,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   <CommitmentRow
                     key={item.id}
                     commitment={item}
+                    currentLocalDate={currentLocalDate}
                     onToggleComplete={onToggleComplete}
                     onSelect={onSelectCommitment}
                   />

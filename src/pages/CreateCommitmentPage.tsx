@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import {ArrowLeft, Check} from 'lucide-react';
 import {CreateCommitmentInput, getTodayIsoDate} from '../hooks/useCommitments';
+import {validateRequiredDueDate} from '../utils/dateValidation';
 import {
   AppRoute,
   CommitmentCategory,
@@ -12,6 +13,8 @@ import {Card} from '../components/ui/Card';
 import {SectionHeader} from '../components/ui/SectionHeader';
 
 interface CreateCommitmentPageProps {
+  defaultDirection?: CommitmentDirection;
+  returnRoute?: AppRoute;
   onCreate: (input: CreateCommitmentInput) => void;
   onNavigate: (route: AppRoute) => void;
 }
@@ -32,10 +35,12 @@ const PRIORITIES: {id: CommitmentPriority; label: string}[] = [
 ];
 
 export const CreateCommitmentPage: React.FC<CreateCommitmentPageProps> = ({
+  defaultDirection = 'promised',
+  returnRoute = 'dashboard',
   onCreate,
   onNavigate,
 }) => {
-  const [direction, setDirection] = useState<CommitmentDirection>('promised');
+  const [direction, setDirection] = useState<CommitmentDirection>(defaultDirection);
   const [title, setTitle] = useState('');
   const [personName, setPersonName] = useState('');
   const [personContext, setPersonContext] = useState('');
@@ -52,25 +57,35 @@ export const CreateCommitmentPage: React.FC<CreateCommitmentPageProps> = ({
       return;
     }
 
-    onCreate({
-      title,
-      direction,
-      personName,
-      personContext,
-      dueDate,
-      category,
-      priority,
-      notes,
-    });
-    onNavigate('dashboard');
+    const dueCheck = validateRequiredDueDate(dueDate);
+    if (!dueCheck.valid) {
+      setError(dueCheck.error);
+      return;
+    }
+
+    try {
+      onCreate({
+        title,
+        direction,
+        personName,
+        personContext,
+        dueDate: dueCheck.date,
+        category,
+        priority,
+        notes,
+      });
+      onNavigate(returnRoute);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save commitment.');
+    }
   };
 
   return (
     <div className="space-y-6 max-w-2xl">
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="sm" onClick={() => onNavigate('dashboard')}>
+        <Button variant="ghost" size="sm" onClick={() => onNavigate(returnRoute)}>
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Dashboard</span>
+          <span>Back</span>
         </Button>
       </div>
 
@@ -186,7 +201,10 @@ export const CreateCommitmentPage: React.FC<CreateCommitmentPageProps> = ({
                 id="due-date"
                 type="date"
                 value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
+                onChange={(e) => {
+                  setDueDate(e.target.value);
+                  if (error) setError('');
+                }}
                 className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
             </div>
@@ -258,7 +276,7 @@ export const CreateCommitmentPage: React.FC<CreateCommitmentPageProps> = ({
           )}
 
           <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-            <Button variant="secondary" onClick={() => onNavigate('dashboard')}>
+            <Button variant="secondary" onClick={() => onNavigate(returnRoute)}>
               Cancel
             </Button>
             <Button type="submit" variant="primary">

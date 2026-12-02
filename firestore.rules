@@ -1,0 +1,338 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidDateString(value) {
+      return value is string && value.size() == 10 && value.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidIsoString(value) {
+      return value is string && value.size() >= 1 && value.size() <= 64;
+    }
+
+    function isValidFollowUpHistory(history) {
+      return history is list
+        && history.size() <= 20
+        && (
+          history.size() == 0
+          || (
+            history[0] is map
+            && history[0].keys().hasAll(['id', 'recordedAt'])
+            && history[0].keys().hasOnly(['id', 'recordedAt', 'note', 'nextFollowUpDate'])
+            && isValidId(history[0].id)
+            && isValidIsoString(history[0].recordedAt)
+            && (!('note' in history[0]) || (history[0].note is string && history[0].note.size() <= 2000))
+            && (!('nextFollowUpDate' in history[0]) || isValidDateString(history[0].nextFollowUpDate))
+          )
+        );
+    }
+
+    function isValidCommitment(data, uid, commitmentId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'title',
+          'direction',
+          'personName',
+          'dueDate',
+          'category',
+          'priority',
+          'status',
+          'followUpCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'title',
+          'direction',
+          'personName',
+          'personContext',
+          'dueDate',
+          'category',
+          'priority',
+          'status',
+          'notes',
+          'followUpCount',
+          'lastFollowedUpAt',
+          'followUpNote',
+          'nextFollowUpDate',
+          'followUpResolved',
+          'followUpHistory',
+          'createdAt',
+          'completedAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == commitmentId
+        && isValidId(data.ownerUid)
+        && data.ownerUid == uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
+        && data.direction in ['promised', 'waiting_on']
+        && data.personName is string && data.personName.size() >= 1 && data.personName.size() <= 160
+        && (!('personContext' in data) || (data.personContext is string && data.personContext.size() <= 160))
+        && isValidDateString(data.dueDate)
+        && data.category in ['Work', 'Personal', 'Family', 'Home', 'Finance', 'Community']
+        && data.priority in ['low', 'normal', 'high']
+        && data.status in ['open', 'completed']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 4000))
+        && data.followUpCount is int && data.followUpCount >= 0 && data.followUpCount <= 10000
+        && (!('lastFollowedUpAt' in data) || isValidIsoString(data.lastFollowedUpAt))
+        && (!('followUpNote' in data) || (data.followUpNote is string && data.followUpNote.size() <= 2000))
+        && (!('nextFollowUpDate' in data) || isValidDateString(data.nextFollowUpDate))
+        && (!('followUpResolved' in data) || data.followUpResolved is bool)
+        && (!('followUpHistory' in data) || isValidFollowUpHistory(data.followUpHistory))
+        && isValidIsoString(data.createdAt)
+        && (!('completedAt' in data) || isValidIsoString(data.completedAt))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidUserPreferences(data, uid) {
+      return data.keys().hasAll(['ownerUid', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'theme',
+          'migrationStartedAt',
+          'migrationCompletedAt',
+          'migrationVersion',
+          'migrationSource',
+          'migratedCount',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == uid
+        && (!('theme' in data) || data.theme in ['light', 'dark', 'system'])
+        && (!('migrationStartedAt' in data) || isValidIsoString(data.migrationStartedAt))
+        && (!('migrationCompletedAt' in data) || isValidIsoString(data.migrationCompletedAt))
+        && (!('migrationVersion' in data) || (data.migrationVersion is int && data.migrationVersion >= 1 && data.migrationVersion <= 100))
+        && (!('migrationSource' in data) || data.migrationSource in ['empty', 'local_migrated', 'cloud_preserved', 'merged_local_and_cloud'])
+        && (!('migratedCount' in data) || (data.migratedCount is int && data.migratedCount >= 0 && data.migratedCount <= 50000))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidNotificationPreferences(data, uid) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'inAppReminders',
+          'browserNotifications',
+          'leadTimeDays',
+          'categories',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'inAppReminders',
+          'browserNotifications',
+          'leadTimeDays',
+          'categories',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == uid
+        && data.inAppReminders is bool
+        && data.browserNotifications is bool
+        && data.leadTimeDays in [1, 2, 3, 5, 7]
+        && data.categories is map
+        && data.categories.keys().hasAll([
+          'overdueCommitments',
+          'dueToday',
+          'approachingDue',
+          'followUpsDue',
+          'followUpsOverdue'
+        ])
+        && data.categories.keys().hasOnly([
+          'overdueCommitments',
+          'dueToday',
+          'approachingDue',
+          'followUpsDue',
+          'followUpsOverdue'
+        ])
+        && data.categories.overdueCommitments is bool
+        && data.categories.dueToday is bool
+        && data.categories.approachingDue is bool
+        && data.categories.followUpsDue is bool
+        && data.categories.followUpsOverdue is bool
+        && data.updatedAt == request.time;
+    }
+
+    function isValidIdList(items) {
+      return items is list
+        && items.size() <= 500
+        && (
+          items.size() == 0
+          || (items[0] is string && items[0].size() >= 1 && items[0].size() <= 256)
+        );
+    }
+
+    function isValidNotificationState(data, uid) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'readIds',
+          'dismissedIds',
+          'browserNotifiedIds',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'readIds',
+          'dismissedIds',
+          'browserNotifiedIds',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == uid
+        && isValidIdList(data.readIds)
+        && isValidIdList(data.dismissedIds)
+        && isValidIdList(data.browserNotifiedIds)
+        && data.updatedAt == request.time;
+    }
+
+    match /users/{uid} {
+      allow get: if isOwner(uid) && isValidId(uid);
+      allow create, update: if isOwner(uid)
+        && isValidId(uid)
+        && incoming().keys().hasAll(['ownerUid', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerUid', 'updatedAt'])
+        && incoming().ownerUid == uid
+        && incoming().updatedAt == request.time;
+      allow delete, list: if false;
+
+      match /commitments/{commitmentId} {
+        allow get: if isOwner(uid) && isValidId(uid) && isValidId(commitmentId);
+        allow list: if isOwner(uid) && isValidId(uid) && resource.data.ownerUid == request.auth.uid;
+
+        allow create: if isOwner(uid)
+          && isValidId(uid)
+          && isValidId(commitmentId)
+          && isValidCommitment(incoming(), uid, commitmentId);
+
+        allow update: if isOwner(uid)
+          && isValidId(uid)
+          && isValidId(commitmentId)
+          && isValidCommitment(incoming(), uid, commitmentId)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && (
+            // Edit commitment details
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title',
+              'direction',
+              'personName',
+              'personContext',
+              'dueDate',
+              'category',
+              'priority',
+              'notes',
+              'updatedAt'
+            ])
+            // Complete or reopen commitment
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'completedAt',
+              'updatedAt'
+            ])
+            // Record, schedule, or resolve follow-up
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'followUpCount',
+              'lastFollowedUpAt',
+              'followUpNote',
+              'nextFollowUpDate',
+              'followUpResolved',
+              'followUpHistory',
+              'updatedAt'
+            ])
+          );
+
+        allow delete: if isOwner(uid) && isValidId(uid) && isValidId(commitmentId);
+      }
+
+      match /settings/preferences {
+        allow get: if isOwner(uid) && isValidId(uid);
+        allow list: if false;
+        allow create: if isOwner(uid)
+          && isValidId(uid)
+          && isValidUserPreferences(incoming(), uid);
+        allow update: if isOwner(uid)
+          && isValidId(uid)
+          && isValidUserPreferences(incoming(), uid)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'theme',
+            'migrationStartedAt',
+            'migrationCompletedAt',
+            'migrationVersion',
+            'migrationSource',
+            'migratedCount',
+            'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      match /settings/notificationPreferences {
+        allow get: if isOwner(uid) && isValidId(uid);
+        allow list: if false;
+        allow create: if isOwner(uid)
+          && isValidId(uid)
+          && isValidNotificationPreferences(incoming(), uid);
+        allow update: if isOwner(uid)
+          && isValidId(uid)
+          && isValidNotificationPreferences(incoming(), uid)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'inAppReminders',
+            'browserNotifications',
+            'leadTimeDays',
+            'categories',
+            'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      match /settings/notificationState {
+        allow get: if isOwner(uid) && isValidId(uid);
+        allow list: if false;
+        allow create: if isOwner(uid)
+          && isValidId(uid)
+          && isValidNotificationState(incoming(), uid);
+        allow update: if isOwner(uid)
+          && isValidId(uid)
+          && isValidNotificationState(incoming(), uid)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'readIds',
+            'dismissedIds',
+            'browserNotifiedIds',
+            'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+    }
+  }
+}

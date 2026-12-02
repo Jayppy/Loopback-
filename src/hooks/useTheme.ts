@@ -23,6 +23,18 @@ export function useTheme() {
     const applyTheme = () => {
       const resolvedDark = theme === 'dark' || (theme === 'system' && media.matches);
       root.classList.toggle('dark', resolvedDark);
+
+      const lightHex = '#F8FAFC';
+      const darkHex = '#0F172A';
+      const metaTags = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
+      metaTags.forEach((meta) => {
+        if (theme === 'system') {
+          const mediaAttr = meta.getAttribute('media') || '';
+          meta.content = mediaAttr.includes('dark') ? darkHex : lightHex;
+        } else {
+          meta.content = resolvedDark ? darkHex : lightHex;
+        }
+      });
     };
 
     applyTheme();

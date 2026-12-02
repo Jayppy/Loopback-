@@ -3,100 +3,51 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {useState} from 'react';
-import {CommitmentDetailSheet} from './components/commitments/CommitmentDetailSheet';
-import {AppShell} from './components/layout/AppShell';
-import {useCommitments} from './hooks/useCommitments';
+import {Suspense, lazy} from 'react';
+import {ErrorBoundary} from './components/ui/ErrorBoundary';
+import {PageLoadingFallback} from './components/ui/PageLoadingFallback';
+import {useAuth} from './context/AuthContext';
 import {useTheme} from './hooks/useTheme';
-import {CreateCommitmentPage} from './pages/CreateCommitmentPage';
-import {DashboardPage} from './pages/DashboardPage';
-import {SectionFoundationPage} from './pages/SectionFoundationPage';
-import {SettingsPage} from './pages/SettingsPage';
-import {AppRoute, Commitment} from './types/commitment';
+
+const AuthPage = lazy(() =>
+  import('./pages/AuthPage').then((m) => ({default: m.AuthPage})),
+);
+
+const AuthenticatedApp = lazy(() =>
+  import('./AuthenticatedApp').then((m) => ({default: m.AuthenticatedApp})),
+);
 
 export default function App() {
-  const [activeRoute, setActiveRoute] = useState<AppRoute>('dashboard');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-
   const {theme, setTheme} = useTheme();
-  const {
-    commitments,
-    notifications,
-    unreadNotifications,
-    metrics,
-    toggleStatus,
-    recordFollowUp,
-    createCommitment,
-    deleteCommitment,
-    resetSampleData,
-    markAllNotificationsRead,
-  } = useCommitments();
+  const {user, loading, justRegistered, clearJustRegistered, logout} = useAuth();
 
-  const selectedCommitment: Commitment | null =
-    commitments.find((c) => c.id === selectedId) ?? null;
+  if (loading) {
+    return <PageLoadingFallback fullScreen label="Checking your session..." />;
+  }
+
+  if (!user) {
+    return (
+      <ErrorBoundary fallbackTitle="Sign In Error" fallbackDescription="Loopback encountered an issue loading the sign-in screen. Please reload to try again.">
+        <Suspense fallback={<PageLoadingFallback fullScreen label="Loading sign in..." />}>
+          <AuthPage />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
 
   return (
-    <AppShell
-      activeRoute={activeRoute}
-      onNavigate={setActiveRoute}
-      searchQuery={searchQuery}
-      onSearchChange={setSearchQuery}
-      counts={{
-        promisedOpen: metrics.promisedOpen,
-        waitingOnOpen: metrics.waitingOnOpen,
-        attentionNeeded: metrics.attentionNeeded,
-        unreadNotifications,
-      }}
-    >
-      {activeRoute === 'dashboard' && (
-        <DashboardPage
-          commitments={commitments}
-          metrics={metrics}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          onToggleComplete={toggleStatus}
-          onSelectCommitment={(c) => setSelectedId(c.id)}
-          onNavigate={setActiveRoute}
-        />
-      )}
-
-      {activeRoute === 'create' && (
-        <CreateCommitmentPage onCreate={createCommitment} onNavigate={setActiveRoute} />
-      )}
-
-      {activeRoute === 'settings' && (
-        <SettingsPage
+    <ErrorBoundary fallbackTitle="Workspace Error" fallbackDescription="Loopback encountered an unexpected rendering error. Your saved commitments and preferences are securely preserved on this device.">
+      <Suspense fallback={<PageLoadingFallback fullScreen label="Loading workspace..." />}>
+        <AuthenticatedApp
+          key={user.uid}
+          user={user}
           theme={theme}
           onThemeChange={setTheme}
-          onResetSampleData={resetSampleData}
-          onNavigate={setActiveRoute}
+          justRegistered={justRegistered}
+          onDismissWelcome={clearJustRegistered}
+          onLogout={logout}
         />
-      )}
-
-      {(activeRoute === 'promised' ||
-        activeRoute === 'waiting-on' ||
-        activeRoute === 'follow-up' ||
-        activeRoute === 'history' ||
-        activeRoute === 'notifications') && (
-        <SectionFoundationPage
-          route={activeRoute}
-          commitments={commitments}
-          notifications={notifications}
-          onToggleComplete={toggleStatus}
-          onSelectCommitment={(c) => setSelectedId(c.id)}
-          onMarkAllRead={markAllNotificationsRead}
-          onNavigate={setActiveRoute}
-        />
-      )}
-
-      <CommitmentDetailSheet
-        commitment={selectedCommitment}
-        onClose={() => setSelectedId(null)}
-        onToggleComplete={toggleStatus}
-        onFollowUp={recordFollowUp}
-        onDelete={deleteCommitment}
-      />
-    </AppShell>
+      </Suspense>
+    </ErrorBoundary>
   );
 }

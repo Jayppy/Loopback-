@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -28,6 +28,7 @@ interface AppShellProps {
     attentionNeeded: number;
     unreadNotifications: number;
   };
+  accountEmail?: string | null;
   children: React.ReactNode;
 }
 
@@ -44,9 +45,27 @@ export const AppShell: React.FC<AppShellProps> = ({
   searchQuery,
   onSearchChange,
   counts,
+  accountEmail,
   children,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mobileMenuOpen]);
 
   const primaryNav: NavItemConfig[] = [
     {id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard},
@@ -89,10 +108,10 @@ export const AppShell: React.FC<AppShellProps> = ({
     activeRoute === 'settings';
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="min-h-dvh bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <OfflineBanner />
 
-      <div className="flex min-h-screen">
+      <div className="flex min-h-dvh">
         {/* Desktop Sidebar (>= 1024px) */}
         <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
           <div className="flex h-16 items-center gap-3 px-6 border-b border-slate-200 dark:border-slate-800">
@@ -124,7 +143,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   type="button"
                   onClick={() => handleNavSelect(item.id)}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex w-full min-h-[44px] items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`flex w-full min-h-[44px] items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer whitespace-nowrap ${
                     active
                       ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100'
@@ -154,7 +173,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   type="button"
                   onClick={() => handleNavSelect(item.id)}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex w-full min-h-[44px] items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`flex w-full min-h-[44px] items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer whitespace-nowrap ${
                     active
                       ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100'
@@ -172,8 +191,18 @@ export const AppShell: React.FC<AppShellProps> = ({
                 </button>
               );
             })}
-            <div className="pt-2">
+            <div className="pt-2 space-y-2">
               <PWAInstallButton />
+              {accountEmail && (
+                <button
+                  type="button"
+                  onClick={() => handleNavSelect('settings')}
+                  title={`Signed in as ${accountEmail}`}
+                  className="flex w-full min-h-[44px] items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                >
+                  <span className="truncate">{accountEmail}</span>
+                </button>
+              )}
             </div>
           </div>
         </aside>
@@ -196,7 +225,13 @@ export const AppShell: React.FC<AppShellProps> = ({
                 value={searchQuery}
                 onChange={(e) => {
                   onSearchChange(e.target.value);
-                  if (activeRoute !== 'dashboard') {
+                  if (
+                    activeRoute !== 'dashboard' &&
+                    activeRoute !== 'promised' &&
+                    activeRoute !== 'waiting-on' &&
+                    activeRoute !== 'follow-up' &&
+                    activeRoute !== 'history'
+                  ) {
                     onNavigate('dashboard');
                   }
                 }}
@@ -207,7 +242,12 @@ export const AppShell: React.FC<AppShellProps> = ({
             </div>
 
             <div className="flex items-center gap-3 shrink-0">
-              <Button variant="secondary" size="sm" onClick={() => handleNavSelect('notifications')}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => handleNavSelect('notifications')}
+                aria-current={activeRoute === 'notifications' ? 'page' : undefined}
+              >
                 <Bell className="h-4 w-4" />
                 <span>Alerts</span>
                 {counts.unreadNotifications > 0 && (
@@ -220,11 +260,13 @@ export const AppShell: React.FC<AppShellProps> = ({
           </header>
 
           {/* Mobile / Tablet Compact Top Bar (non-sticky to preserve >= 85% scroll viewport) */}
-          <header className="flex lg:hidden items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <header className="flex lg:hidden items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900">
             <button
               type="button"
               onClick={() => handleNavSelect('dashboard')}
-              className="flex items-center gap-2.5 min-h-[44px] whitespace-nowrap shrink-0 cursor-pointer"
+              aria-label="Go to Dashboard"
+              aria-current={activeRoute === 'dashboard' ? 'page' : undefined}
+              className="flex items-center gap-2.5 min-h-[44px] rounded-xl px-1 -ml-1 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer"
             >
               <img src="/icon.svg" alt="Loopback" className="h-7 w-7 rounded-lg shrink-0" />
               <span className="font-display text-base font-bold tracking-tight text-slate-900 dark:text-slate-50">
@@ -237,19 +279,27 @@ export const AppShell: React.FC<AppShellProps> = ({
               <button
                 type="button"
                 onClick={() => handleNavSelect('notifications')}
-                aria-label="Notifications"
-                className="relative flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                aria-current={activeRoute === 'notifications' ? 'page' : undefined}
+                aria-label={
+                  counts.unreadNotifications > 0
+                    ? `Notifications (${counts.unreadNotifications} unread)`
+                    : 'Notifications'
+                }
+                className="relative flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <Bell className="h-5 w-5" />
                 {counts.unreadNotifications > 0 && (
-                  <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-blue-600" />
+                  <span className="absolute right-1.5 top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-blue-700 px-1 font-mono text-[10px] font-semibold tabular-nums text-white dark:bg-blue-500">
+                    {counts.unreadNotifications > 9 ? '9+' : counts.unreadNotifications}
+                  </span>
                 )}
               </button>
               <button
                 type="button"
                 onClick={() => handleNavSelect('settings')}
+                aria-current={activeRoute === 'settings' ? 'page' : undefined}
                 aria-label="Settings"
-                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <Settings className="h-5 w-5" />
               </button>
@@ -257,7 +307,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           </header>
 
           {/* Page Viewport */}
-          <main className="flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:py-8 lg:pb-10">
+          <main className="flex-1 px-4 py-6 pb-safe-main sm:px-6 lg:px-8 lg:py-8 lg:pb-10">
             <div className="mx-auto w-full max-w-6xl">{children}</div>
           </main>
         </div>
@@ -268,38 +318,41 @@ export const AppShell: React.FC<AppShellProps> = ({
         aria-label="Mobile navigation"
         className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-md pb-safe lg:hidden dark:border-slate-800 dark:bg-slate-900/95"
       >
-        <div className="mx-auto grid max-w-lg grid-cols-5 items-center h-15">
+        <div className="mx-auto grid max-w-lg grid-cols-5 items-center h-15 px-1">
           <button
             type="button"
             onClick={() => handleNavSelect('dashboard')}
-            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+            aria-current={activeRoute === 'dashboard' ? 'page' : undefined}
+            className={`flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer ${
               activeRoute === 'dashboard'
                 ? 'text-blue-700 dark:text-blue-400'
                 : 'text-slate-500 dark:text-slate-400'
             }`}
           >
-            <LayoutDashboard className="h-5 w-5" />
-            <span>Home</span>
+            <LayoutDashboard className="h-5 w-5 shrink-0" />
+            <span className="max-w-full truncate">Home</span>
           </button>
 
           <button
             type="button"
             onClick={() => handleNavSelect('promised')}
-            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+            aria-current={activeRoute === 'promised' ? 'page' : undefined}
+            className={`flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer ${
               activeRoute === 'promised'
                 ? 'text-blue-700 dark:text-blue-400'
                 : 'text-slate-500 dark:text-slate-400'
             }`}
           >
-            <ArrowUpRight className="h-5 w-5" />
-            <span>Promised</span>
+            <ArrowUpRight className="h-5 w-5 shrink-0" />
+            <span className="max-w-full truncate">Promised</span>
           </button>
 
           <button
             type="button"
             onClick={() => handleNavSelect('create')}
             aria-label="Create Commitment"
-            className="flex min-h-[44px] flex-col items-center justify-center"
+            aria-current={activeRoute === 'create' ? 'page' : undefined}
+            className="flex min-h-[44px] min-w-0 flex-col items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer"
           >
             <span
               className={`flex h-10 w-12 items-center justify-center rounded-xl transition-colors ${
@@ -315,27 +368,30 @@ export const AppShell: React.FC<AppShellProps> = ({
           <button
             type="button"
             onClick={() => handleNavSelect('waiting-on')}
-            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+            aria-current={activeRoute === 'waiting-on' ? 'page' : undefined}
+            className={`flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer ${
               activeRoute === 'waiting-on'
                 ? 'text-blue-700 dark:text-blue-400'
                 : 'text-slate-500 dark:text-slate-400'
             }`}
           >
-            <ArrowDownLeft className="h-5 w-5" />
-            <span>Waiting On</span>
+            <ArrowDownLeft className="h-5 w-5 shrink-0" />
+            <span className="max-w-full truncate">Waiting On</span>
           </button>
 
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+            aria-expanded={mobileMenuOpen}
+            aria-haspopup="dialog"
+            className={`flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer ${
               isMenuRouteActive || mobileMenuOpen
                 ? 'text-blue-700 dark:text-blue-400'
                 : 'text-slate-500 dark:text-slate-400'
             }`}
           >
-            <Menu className="h-5 w-5" />
-            <span>More</span>
+            <Menu className="h-5 w-5 shrink-0" />
+            <span className="max-w-full truncate">More</span>
           </button>
         </div>
       </nav>
@@ -350,7 +406,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
-            className="w-full rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-8 dark:border-slate-800 dark:bg-slate-900"
+            className="max-h-[85dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-safe-modal dark:border-slate-800 dark:bg-slate-900"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-slate-300 dark:bg-slate-700" />
@@ -362,7 +418,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close menu"
-                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -387,7 +443,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => handleNavSelect(item.id)}
-                    className={`flex w-full min-h-[48px] items-center justify-between rounded-xl px-4 py-3 text-sm font-medium transition-colors ${
+                    aria-current={active ? 'page' : undefined}
+                    className={`flex w-full min-h-[48px] items-center justify-between rounded-xl px-4 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer ${
                       active
                         ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
                         : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'
@@ -406,6 +463,12 @@ export const AppShell: React.FC<AppShellProps> = ({
                 );
               })}
             </div>
+
+            {accountEmail && (
+              <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500 truncate dark:border-slate-800 dark:text-slate-400">
+                Signed in as {accountEmail}
+              </p>
+            )}
           </div>
         </div>
       )}

@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {Download, Smartphone, X} from 'lucide-react';
 import {usePWAInstall} from '../../hooks/usePWAInstall';
 import {Button} from '../ui/Button';
@@ -10,6 +10,23 @@ interface PWAInstallButtonProps {
 export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({compact = false}) => {
   const {isInstallable, isInstalled, isIOS, install} = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+
+  useEffect(() => {
+    if (!showIOSGuide) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowIOSGuide(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showIOSGuide]);
 
   if (isInstalled) {
     return null;
@@ -44,12 +61,16 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({compact = fal
 
         {showIOSGuide && (
           <div
-            className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-4 backdrop-blur-xs sm:items-center"
+            className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-4 pb-safe backdrop-blur-xs sm:items-center"
             role="dialog"
             aria-modal="true"
             aria-labelledby="ios-install-title"
+            onClick={() => setShowIOSGuide(false)}
           >
-            <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+            <div
+              className="max-h-[85dvh] w-full max-w-sm overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
+              onClick={(e) => e.stopPropagation()}
+            >
               <div className="flex items-start justify-between gap-4">
                 <h3
                   id="ios-install-title"
@@ -61,7 +82,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({compact = fal
                   type="button"
                   onClick={() => setShowIOSGuide(false)}
                   aria-label="Close installation guide"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   <X className="h-5 w-5" />
                 </button>

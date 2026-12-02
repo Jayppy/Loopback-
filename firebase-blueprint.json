@@ -1,0 +1,240 @@
+{
+  "entities": {
+    "Commitment": {
+      "title": "Commitment",
+      "description": "A promise made by or owed to the authenticated user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["promised", "waiting_on"]
+        },
+        "personName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "personContext": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "dueDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Work", "Personal", "Family", "Home", "Finance", "Community"]
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["low", "normal", "high"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "completed"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "followUpCount": {
+          "type": "number"
+        },
+        "lastFollowedUpAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "followUpNote": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "nextFollowUpDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "followUpResolved": {
+          "type": "boolean"
+        },
+        "followUpHistory": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "completedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "title",
+        "direction",
+        "personName",
+        "dueDate",
+        "category",
+        "priority",
+        "status",
+        "followUpCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Per-user workspace preferences and idempotent migration completion metadata.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark", "system"]
+        },
+        "migrationStartedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "migrationCompletedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "migrationVersion": {
+          "type": "number"
+        },
+        "migrationSource": {
+          "type": "string",
+          "enum": ["empty", "local_migrated", "cloud_preserved", "merged_local_and_cloud"]
+        },
+        "migratedCount": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "updatedAt"]
+    },
+    "NotificationPreferencesDoc": {
+      "title": "NotificationPreferencesDoc",
+      "description": "User reminder lead-time and category toggles.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "inAppReminders": {
+          "type": "boolean"
+        },
+        "browserNotifications": {
+          "type": "boolean"
+        },
+        "leadTimeDays": {
+          "type": "number"
+        },
+        "categories": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "inAppReminders",
+        "browserNotifications",
+        "leadTimeDays",
+        "categories",
+        "updatedAt"
+      ]
+    },
+    "NotificationStateDoc": {
+      "title": "NotificationStateDoc",
+      "description": "Synchronized read and dismissed reminder identifiers.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "readIds": {
+          "type": "array"
+        },
+        "dismissedIds": {
+          "type": "array"
+        },
+        "browserNotifiedIds": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "readIds",
+        "dismissedIds",
+        "browserNotifiedIds",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}/commitments/{commitmentId}": {
+      "schema": {
+        "$ref": "#/entities/Commitment"
+      },
+      "description": "Individual commitments owned by the authenticated user."
+    },
+    "/users/{uid}/settings/preferences": {
+      "schema": {
+        "$ref": "#/entities/UserPreferences"
+      },
+      "description": "User workspace preferences and local-to-cloud migration completion record."
+    },
+    "/users/{uid}/settings/notificationPreferences": {
+      "schema": {
+        "$ref": "#/entities/NotificationPreferencesDoc"
+      },
+      "description": "User notification reminder preferences."
+    },
+    "/users/{uid}/settings/notificationState": {
+      "schema": {
+        "$ref": "#/entities/NotificationStateDoc"
+      },
+      "description": "Synchronized read, dismissed, and notified reminder IDs."
+    }
+  }
+}
